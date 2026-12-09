@@ -1,8 +1,22 @@
+# age is built from source: its releases ship transparency-log proofs
+# rather than a checksum file, and Debian's package is too old for
+# post-quantum keys (age 1.3+). `go install` checks the module against Go's
+# checksum database.
+# renovate: datasource=docker depName=golang
+ARG GOLANG_VERSION=1.27.5
+FROM golang:${GOLANG_VERSION} AS age
+# renovate: datasource=go depName=filippo.io/age
+ARG AGE_VERSION=v1.4.0
+RUN CGO_ENABLED=0 GOBIN=/out go install -trimpath \
+      filippo.io/age/cmd/age@${AGE_VERSION} \
+      filippo.io/age/cmd/age-keygen@${AGE_VERSION} \
+    && /out/age --version
+
 FROM debian:trixie-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       age bash ca-certificates curl dnsutils git gnupg iputils-ping jq less \
+       bash ca-certificates curl dnsutils git gnupg iputils-ping jq less \
        netcat-openbsd openssh-client procps python3 python3-venv ripgrep \
        rsync tmux tzdata unzip vim-tiny \
     && rm -rf /var/lib/apt/lists/*
@@ -92,6 +106,9 @@ RUN set -eux; cd /tmp; \
     install -m 0755 talosctl-linux-amd64 /usr/local/bin/talosctl; \
     rm -f /tmp/*; \
     flux version --client; sops --version; yq --version; talosctl version --client
+
+COPY --from=age /out/age /out/age-keygen /usr/local/bin/
+RUN age --version && age-keygen --version
 
 COPY bin/ /usr/local/bin/
 
